@@ -11,7 +11,7 @@
     church: "정동교회", dateMode: "auto", day: "", secs: 5, logo: "", cam: ""
   }, store.get("settings", {}));
   const RETURN = 60, MORE = 120; // 완성 화면에서 첫 화면으로 돌아가는 시간(초)
-  const VERSION = "v13";
+  const VERSION = "v14";
   // [고르는 값, 이름, 설명, 기본 필터, 기본 배경]
   const CUTS = [["strip", "4컷", "인생네컷", "soft", "red"], [2, "2컷", "폴라로이드", "milky", "red"], [4, "4컷", "폴라로이드", "milky", "red"]];
 
@@ -130,7 +130,7 @@
         const up = await box.upload(path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "3600" });
         if (up.error && !/exist|duplicate/i.test(up.error.message)) throw up.error;
         const s = await box.createSignedUrl(path, CFG.keepDays * 86400); if (s.error) throw s.error;
-        return `${site}photo.html#${id}.${new URL(s.data.signedUrl).searchParams.get("token")}~${tag}`;
+        return `${site}photo.html?v=${VERSION.slice(1)}&t=${tag}#${id}.${new URL(s.data.signedUrl).searchParams.get("token")}`;
       })();
       try { return await Promise.race([work, wait(20000).then(() => { throw new Error("timeout"); })]); }
       catch (e) { err = e; console.error(e); work.catch(() => {}); await wait(1200 * (i + 1)); }
