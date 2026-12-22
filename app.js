@@ -10,8 +10,8 @@
   const set = Object.assign({
     church: "정동교회", dateMode: "auto", day: "", secs: 5, logo: "", cam: ""
   }, store.get("settings", {}));
-  const RETURN = 20, MORE = 60; // 완성 화면에서 첫 화면으로 돌아가는 시간(초)
-  const VERSION = "v10";
+  const RETURN = 60, MORE = 120; // 완성 화면에서 첫 화면으로 돌아가는 시간(초)
+  const VERSION = "v13";
   // [고르는 값, 이름, 설명, 기본 필터, 기본 배경]
   const CUTS = [["strip", "4컷", "인생네컷", "soft", "red"], [2, "2컷", "폴라로이드", "milky", "red"], [4, "4컷", "폴라로이드", "milky", "red"]];
 
@@ -123,14 +123,14 @@
     return n;
   }
   async function upload(blob) {
-    const id = crypto.randomUUID(), path = id + ".jpg", box = db.storage.from(BUCKET);
+    const tag = [S.color, S.key, S.shape].join("-"), id = crypto.randomUUID(), path = id + ".jpg", box = db.storage.from(BUCKET);
     let err;
     for (let i = 0; i < 3; i++) {
       const work = (async () => {
         const up = await box.upload(path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "3600" });
         if (up.error && !/exist|duplicate/i.test(up.error.message)) throw up.error;
         const s = await box.createSignedUrl(path, CFG.keepDays * 86400); if (s.error) throw s.error;
-        return `${site}photo.html#${id}.${new URL(s.data.signedUrl).searchParams.get("token")}`;
+        return `${site}photo.html#${id}.${new URL(s.data.signedUrl).searchParams.get("token")}~${tag}`;
       })();
       try { return await Promise.race([work, wait(20000).then(() => { throw new Error("timeout"); })]); }
       catch (e) { err = e; console.error(e); work.catch(() => {}); await wait(1200 * (i + 1)); }

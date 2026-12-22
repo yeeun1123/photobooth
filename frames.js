@@ -2,19 +2,15 @@
 window.Frames = (() => {
   const SHAPES = { tall: "세로", land: "가로", wide: "와이드", wtall: "와이드 세로" };
   const shapesFor = key => key === "strip" ? ["tall", "wtall", "land", "wide"] : ["tall", "land", "wide"];
-  const CLEAN = {
-    red:   { name: "버건디", sw: "#8c1c2c", bg: "#8c1c2c", fg: "#fff6ee", leaf: "#d9b36c", snow: "#ffe6d6", dark: "#741421" },
-    white: { name: "눈송이", sw: "#fffdfa", bg: "#fffdfa", fg: "#7d1827", leaf: "#2f6148", snow: "#cf9298", dark: "#f1e9e2" },
-    green: { name: "트리",   sw: "#1f4a39", bg: "#1f4a39", fg: "#fbf4e6", leaf: "#8fb89a", snow: "#e3f1e6", dark: "#183b2d" }
-  };
-  const BACK = {
-    red:   { name: "버건디", sw: "#7a2230", bg: "#7a2230", fg: "#fbeedd" },
-    white: { name: "크림",   sw: "#e6d8c3", bg: "#e6d8c3", fg: "#4b3429" },
-    green: { name: "트리",   sw: "#33503f", bg: "#33503f", fg: "#f7ecd6" },
-    // 아래 둘은 회색 종이를 씁니다
-    pink:  { name: "핑크",   sw: "#d7bdbe", fg: "#ffffff", grey: true },
-    lights:{ name: "트리 불빛", sw: "#8a7434", fg: "#fff8ea", grey: true }
-  };
+  // 두 스타일이 함께 쓰는 배경. fg: 인생네컷 글자색, star: 사진 모서리 별, snow: 눈송이 장식, grey: 폴라로이드가 회색 종이
+  const RED = { name: "레드 니트", sw: "#7d2420", fg: "#fff4e6", star: "#e6c58c", snow: "#fff0dd" };
+  const IVORY = { name: "아이보리 니트", sw: "#e7dccb", fg: "#7d1827", star: "#b98a4a", snow: "#b8606a" };
+  const GREEN = { name: "그린 벨벳", sw: "#2f3a26", fg: "#f8edd3", star: "#e3c384", snow: "#f3e2b8" };
+  const PINK = { name: "핑크", sw: "#d7bdbe", fg: "#6b1f30", star: "#fff6f2", snow: "#fff8f5", grey: true };
+  const LIGHTS = { name: "트리 불빛", sw: "#8a7434", fg: "#fff8ea", star: "#ffe2a4", snow: "#fff0cd", grey: true };
+  const CREAM = { name: "크림", sw: "#e6d8c3", bg: "#e6d8c3" };
+  const CLEAN = { red: RED, white: IVORY, green: GREEN, pink: PINK, lights: LIGHTS };
+  const BACK = { red: RED, white: IVORY, green: GREEN, pink: PINK, lights: LIGHTS, cream: CREAM };
 
   // key: 2, 4는 폴라로이드, "strip"은 깔끔한 인생네컷
   function layout(key, shape) {
@@ -144,9 +140,13 @@ window.Frames = (() => {
   }
   function clean(c, L, imgs, p, t, logo) {
     const { W, H, foot, slots } = L, fy = H - foot, r = rnd(41);
-    c.fillStyle = p.bg; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < W * H / 14000; i++) dot(c, r() * W, r() * H, 2 + r() * 5, p.dark);
-    slots.forEach((s, i) => imgs[i] && c.drawImage(imgs[i], s.x, s.y, s.w, s.h));
+    const tall = L.shape === "tall" || L.shape === "wtall", k = L.shape === "wide" ? 1.25 : 1;
+    table(c, W, H, p, r, tall ? [[W / 2 - 400, fy + 10, 800, foot - 20]] : [[L.m - 20, fy + 20, 960 * k, foot - 40], [W - L.m - 330 * k, fy + 20, 350 * k, foot - 40]]);
+    if (p === LIGHTS) { const g = c.createLinearGradient(0, fy - 80, 0, fy + foot * .4); g.addColorStop(0, "rgba(44,36,16,0)"); g.addColorStop(1, "rgba(44,36,16,.5)"); c.fillStyle = g; c.fillRect(0, fy - 80, W, foot + 80); }
+    slots.forEach((s, i) => {
+      if (!imgs[i]) return;
+      c.save(); c.shadowColor = "rgba(20,8,5,.4)"; c.shadowBlur = 14; c.shadowOffsetY = 4; c.drawImage(imgs[i], s.x, s.y, s.w, s.h); c.restore();
+    });
     if (L.shape === "tall" || L.shape === "wtall") {
       snowfall(c, W / 2, fy + 62, 1, p.snow);
       merry(c, W / 2, fy + 188, 142, W * .8, p.fg);
@@ -159,7 +159,7 @@ window.Frames = (() => {
     }
     // 사진 모서리의 작은 별
     const a = slots[0], b = slots.at(-1);
-    star(c, a.x + 4, a.y + 4, 40, p.leaf); star(c, b.x + b.w - 4, b.y + b.h - 2, 46, p.leaf);
+    star(c, a.x + 4, a.y + 4, 40, p.star); star(c, b.x + b.w - 4, b.y + b.h - 2, 46, p.star);
   }
 
   let paperTile;
@@ -171,13 +171,77 @@ window.Frames = (() => {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = (sm(i, j) - sm(i + 1, j + 1)) * 150, o = (j * n + i) * 4; d.data[o] = d.data[o + 1] = d.data[o + 2] = v > 0 ? 255 : 60; d.data[o + 3] = Math.min(70, Math.abs(v) * (v > 0 ? 1 : .45)); }
     x.putImageData(d, 0, 0); return paperTile = k;
   }
-  // 폴라로이드를 올려 둔 바탕
-  function table(c, W, H, p, r) {
-    if (p === BACK.pink) {
+  // 천 무늬 한 조각(600px, 이어 붙여도 티가 안 나게). 한 번만 만들어 다시 씁니다
+  const cloths = {};
+  function cloth(name) {
+    if (cloths[name]) return cloths[name];
+    const n = 600, r = rnd(name.length * 31 + 7), k = document.createElement("canvas"); k.width = k.height = n;
+    const x = k.getContext("2d"), d = x.createImageData(n, n), px = d.data;
+    // 반복되는 부드러운 얼룩
+    const noise = g => { const v = Array.from({ length: g * g }, r); return (a, b) => { a = a / n * g; b = b / n * g; const i = a | 0, j = b | 0, f = a - i, h = b - j, u = f * f * (3 - 2 * f), w = h * h * (3 - 2 * h), q = (m, l) => v[(l % g) * g + m % g]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w; }; };
+    const put = (o, a, b, t) => { for (let i = 0; i < 3; i++) px[o + i] = a[i] + (b[i] - a[i]) * t; px[o + 3] = 255; };
+    if (name === "velvet") {
+      const big = noise(5), mid = noise(17), small = noise(70), fibre = noise(300);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) put((j * n + i) * 4, [30, 38, 25], [66, 78, 50], Math.min(1, Math.max(0, big(i, j) * .34 + mid(i, j) * .24 + small(i, j) * .2 + fibre(i, j) * .22 + (r() - .5) * .12)));
+    } else {
+      // 세로로 꼬인 털실. 열마다 꼬임 위치와 밝기가 조금씩 다릅니다
+      const red = name === "red", w = 10, lo = red ? [54, 13, 12] : [176, 160, 138], md = red ? [120, 32, 29] : [226, 214, 196], hi = red ? [176, 78, 62] : [248, 241, 229];
+      const cols = Array.from({ length: n / w }, () => [r() * 12, .82 + r() * .3]), streak = noise(60), fuzz = noise(200);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const q = i / w | 0, u = (i % w + .5) / w, [ph, br] = cols[q], round = Math.pow(Math.sin(Math.PI * u), .95);
+        const twist = .5 + .5 * Math.sin(((j + ph + (u - .5) * 9) / 12) * Math.PI * 2);
+        const v = Math.min(1, Math.max(0, round * br * (.42 + .4 * twist) + (streak((q * 37) % n, j) - .5) * .34 + (fuzz(i, j) - .5) * .16 + (r() - .5) * .08));
+        v < .5 ? put((j * n + i) * 4, lo, md, v * 2) : put((j * n + i) * 4, md, hi, v * 2 - 1);
+      }
+    }
+    x.putImageData(d, 0, 0); return cloths[name] = k;
+  }
+  // 뜨개 눈송이. 가지 끝을 점으로 마무리해 수놓은 느낌
+  function stitch(c, x, y, r, color, a) {
+    flake(c, x, y, r, color, a); if (r < 16) return;
+    c.save(); c.translate(x, y); c.rotate(a);
+    for (let i = 0; i < 6; i++) { dot(c, r * .24, 0, r * .07, color); c.rotate(Math.PI / 6); c.fillRect(r * .1, -r * .035, r * .3, r * .07); c.rotate(Math.PI / 6); }
+    c.restore();
+  }
+  // 면이 반씩 밝고 어두운 여덟 갈래 금빛 별
+  function gold(c, x, y, r) {
+    c.save(); c.translate(x, y); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = r * .18; c.shadowOffsetY = r * .06;
+    for (const [len, off] of [[.62, Math.PI / 4], [1, 0]]) for (let i = 0; i < 4; i++) {
+      c.save(); c.rotate(off + i * Math.PI / 2);
+      for (const [k, f] of [[1, "#f6e2b2"], [-1, "#b98f50"]]) { c.fillStyle = f; c.beginPath(); c.moveTo(0, 0); c.lineTo(r * .15, k * r * .1); c.lineTo(r * len, 0); c.fill(); c.shadowColor = "transparent"; }
+      c.restore();
+    }
+    c.restore();
+  }
+  // 무늬를 고르게 흩뿌리되 사진과 글자(avoid) 위는 비워 둡니다
+  function scatter(W, H, step, avoid, r, draw) {
+    let n = 0;
+    for (let j = 0; j * step < H + step; j++) for (let i = 0; i * step < W + step; i++) {
+      const x = (i + (j % 2) * .5 - .25 + (r() - .5) * .34) * step, y = (j + (r() - .5) * .34) * step, k = n++;
+      if (!avoid.some(([a, b, w, h]) => x > a && x < a + w && y > b && y < b + h)) draw(x, y, k);
+    }
+  }
+  // 배경 천
+  function table(c, W, H, p, r, avoid = []) {
+    if (p === RED || p === IVORY || p === GREEN) {
+      const name = p === GREEN ? "velvet" : p === RED ? "red" : "ivory", tile = cloth(name);
+      c.fillStyle = c.createPattern(tile, "repeat"); c.fillRect(0, 0, W, H);
+      if (p === GREEN) scatter(W, H, 175, avoid, r, (x, y) => gold(c, x, y, 25 + r() * 7));
+      else {
+        // 눈송이를 따로 그린 뒤 실의 결을 입혀서 함께 짠 것처럼
+        const s = c.getTransform().a, k = document.createElement("canvas"); k.width = Math.ceil(W * s); k.height = Math.ceil(H * s);
+        const x = k.getContext("2d"); x.scale(s, s);
+        scatter(W, H, 116, avoid, r, (a, b, i) => stitch(x, a, b, [34, 19, 25, 12, 21, 28, 9][i % 7], p === RED ? "#f6ead8" : "#ab5860", r() * 1.05));
+        x.globalCompositeOperation = "source-atop"; x.globalAlpha = p === RED ? .16 : .3; x.fillStyle = x.createPattern(tile, "repeat"); x.fillRect(0, 0, W, H);
+        c.save(); c.shadowColor = p === RED ? "rgba(30,0,0,.5)" : "rgba(90,60,40,.3)"; c.shadowBlur = 3; c.drawImage(k, 0, 0, W, H); c.restore();
+      }
+      return;
+    }
+    if (p === PINK) {
       const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#dcc2c3"); g.addColorStop(.72, "#d3b8ba"); g.addColorStop(1, "#b0979c"); c.fillStyle = g; c.fillRect(0, 0, W, H);
       c.save(); c.globalAlpha = .35; c.fillStyle = c.createPattern(paper(), "repeat"); c.fillRect(0, 0, W, H); c.restore(); return;
     }
-    if (p === BACK.lights) {
+    if (p === LIGHTS) {
       // 초점이 나간 트리와 전구
       const z = 6, k = document.createElement("canvas"), w = k.width = Math.ceil(W / z), h = k.height = Math.ceil(H / z), x = k.getContext("2d");
       const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#c6c0b6"); g.addColorStop(.3, "#9c9279"); g.addColorStop(.62, "#5f5429"); g.addColorStop(1, "#3c3718"); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -248,9 +312,25 @@ window.Frames = (() => {
     (L.kind === "clean" ? clean : polaroid)(c, L, imgs, colors(L)[color], text, logo);
     return out;
   }
+  // 완성본을 인스타 비율로. tag는 "배경-컷-모양" (예: red-4-tall)
+  function insta(img, tag, W, H) {
+    let [color, key, shape] = (tag || "").split("-"); key = key === "strip" ? key : +key;
+    const k = document.createElement("canvas"); k.width = W; k.height = H; const c = k.getContext("2d"); c.imageSmoothingQuality = "high";
+    let crop = [0, 0, img.width, img.height], p = IVORY;
+    if (BACK[color] && (key === 2 || key === 4) && ["tall", "land", "wide"].includes(shape)) {
+      // 폴라로이드는 종이만 오려서 같은 천 위에 새로 올립니다
+      const L = layout(key, shape), q = L.slots[0].paper, z = img.width / L.W; crop = [q.x * z, q.y * z, q.w * z, q.h * z]; p = BACK[color];
+    } else if (CLEAN[color]) p = { red: IVORY, white: RED, green: IVORY, pink: IVORY, lights: GREEN }[color]; // 인생네컷은 프레임이 돋보이는 짝 배경
+    table(c, W, H, p, rnd(97));
+    // 스토리 위아래는 앱 버튼에 가려지므로 비워 둡니다
+    const padY = H / W > 1.5 ? 230 : 70, z = Math.min((W - 110) / crop[2], (H - padY * 2) / crop[3]), w = crop[2] * z, h = crop[3] * z, x = (W - w) / 2, y = (H - h) / 2;
+    c.save(); c.shadowColor = "rgba(20,8,5,.5)"; c.shadowBlur = 34; c.shadowOffsetY = 12; c.fillStyle = "#f4eee4"; c.fillRect(x, y, w, h); c.restore();
+    c.drawImage(img, ...crop, x, y, w, h);
+    return k;
+  }
   function icon(L) {
     const pol = L.kind === "polaroid";
     return `<svg viewBox="0 0 ${L.W} ${L.H}" aria-hidden="true"><rect width="${L.W}" height="${L.H}" fill="var(--frame)" rx="${L.W * .015}"/>${pol ? [...new Set(L.slots.map(s => s.paper))].map(q => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="#fff"/>`).join("") : ""}${L.slots.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" fill="var(--photo)" stroke="#fff" stroke-width="${L.W * .012}"/>`).join("")}</svg>`;
   }
-  return { SHAPES, shapesFor, colors, layout, compose, icon, star, snowfall, garland, backdrop, tree, flake };
+  return { SHAPES, shapesFor, colors, layout, compose, insta, icon, star, snowfall, garland, backdrop, tree, flake };
 })();
