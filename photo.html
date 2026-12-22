@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>내 성탄 사진</title>
+<style>
+@font-face{font-family:"Booth Sans";font-weight:700;src:url(fonts/plex-700.woff2);font-display:swap}
+@font-face{font-family:"Booth Batang";src:url(fonts/batang.woff2);font-display:swap}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#8c1c2c;color:#fffdfa;font:700 17px/1.5 "Booth Sans",sans-serif;word-break:keep-all;text-align:center;display:grid;gap:18px;justify-items:center;align-content:start;padding:28px 18px 40px}
+h1{font:400 30px/1.25 "Booth Batang",serif;margin:0}p{margin:0;max-width:26em}
+img{display:block;max-width:100%;max-height:68vh;box-shadow:0 12px 28px rgba(40,0,8,.5)}
+button{font:inherit;font-size:20px;min-height:60px;width:min(100%,360px);border:0;border-radius:8px;background:#fffdfa;color:#8c1c2c}button:focus-visible{outline:4px solid #e3bf7a}[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1 id="h">사진을 불러오는 중이에요</h1>
+<img id="img" alt="포토부스에서 찍은 사진" hidden>
+<button id="save" hidden>사진 저장하기</button>
+<p id="p"></p>
+<script src="config.js"></script>
+<script>
+(async () => {
+  const $ = i => document.getElementById(i), C = window.BOOTH_CONFIG || {};
+  const m = location.hash.slice(1).match(/^([0-9a-f-]{36})\.([\w.-]+)$/i);
+  const fail = (h, p) => { $("h").textContent = h; $("p").textContent = p; };
+  if (!m || !C.supabaseUrl) return fail("사진을 찾을 수 없어요", "포토부스 화면의 QR 코드를 다시 비춰 주세요.");
+  let blob;
+  try {
+    const r = await fetch(`${C.supabaseUrl.replace(/\/$/, "")}/storage/v1/object/sign/photobooth/${m[1]}.jpg?token=${m[2]}`);
+    if (!r.ok) return fail("받을 수 있는 기간이 지났어요", "사진이 필요하면 교회 포토부스 담당자에게 사진 번호나 찍은 시간을 알려 주세요.");
+    blob = await r.blob();
+  } catch { return fail("인터넷 연결을 확인해 주세요", "연결된 뒤 이 페이지를 새로고침하면 사진이 나와요."); }
+  const url = URL.createObjectURL(blob), file = new File([blob], "성탄사진.jpg", { type: "image/jpeg" });
+  $("img").src = url; $("img").hidden = $("save").hidden = false; $("h").textContent = "메리 크리스마스!";
+  let days = C.keepDays || 7;
+  try { const e = JSON.parse(atob(m[2].split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp, d = new Date(e * 1000); $("p").textContent = `${d.getMonth() + 1}월 ${d.getDate()}일까지 받을 수 있어요. 저장이 안 되면 사진을 길게 눌러 보세요.`; } catch { $("p").textContent = `${days}일 동안 받을 수 있어요. 저장이 안 되면 사진을 길게 눌러 보세요.`; }
+  $("save").onclick = async () => {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (ios && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = url; a.download = file.name; a.click();
+  };
+})();
+</script>
+</body>
+</html>

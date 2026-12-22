@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>성탄 사진관</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 준비 화면: 운영자만 봅니다 -->
+<main id="setup" class="screen">
+  <form id="setupForm" autocomplete="on">
+    <header>
+      <h1>부스 준비 <span id="ver"></span></h1>
+      <p>한 번만 맞춰 두면 돼요. 다 됐으면 부스를 여세요.</p>
+    </header>
+    <div class="cols">
+      <section>
+        <h2>카메라</h2>
+        <div class="camtest"><video id="testCam" autoplay muted playsinline></video><p id="camMsg" role="status">카메라를 켜는 중이에요.</p></div>
+        <label>사용할 카메라<select id="camSelect"></select></label>
+      </section>
+      <section>
+        <h2>노트북에 저장</h2>
+        <p id="dirMsg" role="status">저장할 폴더를 골라 주세요.</p>
+        <button type="button" id="pickDir">폴더 고르기</button>
+        <h2>QR로 보내기</h2>
+        <p id="qrMsg" role="status"></p>
+        <div id="login">
+          <label>포토부스 이메일<input id="email" type="email" name="username" autocomplete="username" value="booth@example.com"></label>
+          <label>비밀번호<input id="pw" type="password" name="password" autocomplete="current-password"></label>
+          <button type="button" id="loginBtn">로그인</button>
+        </div>
+        <button type="button" id="wipe" hidden>올린 QR 사진 모두 지우기</button>
+      </section>
+      <section>
+        <h2>사진에 들어갈 글</h2>
+        <label>교회 이름<input id="church"></label>
+        <label>날짜<select id="dateMode"><option value="auto">오늘 날짜로 자동</option><option value="fixed">직접 정하기</option></select></label>
+        <label id="dateRow">사진에 넣을 날짜<input id="date" type="date"></label>
+        <p id="dateMsg" role="status"></p>
+        <div class="pair"><label>교회 로고<input id="logoFile" type="file" accept="image/*"></label><label>카운트다운<select id="secs"><option value="3">3초</option><option value="5">5초</option><option value="10">10초</option></select></label></div>
+        <button type="button" id="logoDel" hidden>로고 빼기</button>
+      </section>
+    </div>
+    <footer><p>부스를 연 뒤에는 첫 화면의 교회 이름을 3초 동안 누르면 여기로 돌아와요.</p><button class="big" type="submit">부스 열기</button></footer>
+  </form>
+</main>
+
+<!-- 1. 고르기 -->
+<main id="pick" class="screen">
+  <header><h1>어떤 사진을 찍을까요?</h1><button type="button" class="quiet" data-home>처음으로</button></header>
+  <div class="pickgrid">
+    <fieldset id="cuts"><legend>몇 장 찍을까요?</legend></fieldset>
+    <fieldset id="shapes"><legend>어떤 모양으로 할까요?</legend></fieldset>
+  </div>
+  <footer><p>사진은 교회 노트북에 저장돼요. QR로 받는 사진은 <span class="days"></span>일 뒤에 사라져요.</p><button type="button" class="big" id="toShoot">카메라 앞으로 가기</button></footer>
+</main>
+
+<!-- 2. 찍기 -->
+<main id="shoot" class="screen">
+  <div id="lookup"><span id="count" aria-live="assertive"></span><p id="shootMsg"></p></div>
+  <div id="stage"><canvas id="live"></canvas><div id="flash"></div></div>
+  <div id="film"></div>
+  <footer id="shootFoot"><button type="button" class="quiet light" id="shootBack">뒤로</button><button type="button" class="big" id="go">촬영 시작</button></footer>
+</main>
+
+<!-- 3. 꾸미기 -->
+<main id="deco" class="screen">
+  <div class="preview" id="decoPreview"></div>
+  <div class="panel">
+    <h1>마음에 드나요?</h1>
+    <fieldset id="colors"><legend>배경</legend></fieldset>
+    <fieldset id="softs"><legend>필터</legend></fieldset>
+    <fieldset id="mirrors"><legend>좌우 반전</legend></fieldset>
+    <fieldset id="retakes"><legend>다시 찍고 싶은 사진을 누르세요</legend></fieldset>
+    <div class="row"><button type="button" id="again">전부 다시 찍기</button><button type="button" class="big" id="done">완성하기</button></div>
+  </div>
+</main>
+
+<!-- 4. 받기 -->
+<main id="result" class="screen">
+  <div class="preview" id="resultPreview"></div>
+  <div class="panel">
+    <h1 id="resTitle"></h1>
+    <div id="qr" aria-label="사진 받기 QR 코드"></div>
+    <p id="resMsg" role="status"></p>
+    <p id="resNo"></p>
+    <button type="button" id="retry" hidden>QR 다시 만들기</button>
+    <div class="row"><button type="button" id="more">시간 더 주기</button><button type="button" class="big" data-home>다음 분에게</button></div>
+    <p id="left" class="small"></p>
+  </div>
+</main>
+
+<!-- 첫 화면: 커튼 -->
+<main id="home">
+  <div class="drape l"></div><div class="drape r"></div><canvas id="snow" aria-hidden="true"></canvas><canvas id="garland" aria-hidden="true"></canvas>
+  <div class="hometext">
+    <button type="button" id="churchName"></button>
+    <h1 lang="en">Merry Christmas</h1>
+    <p>누구나 자유롭게 찍고, 휴대폰으로 바로 받아 가세요.</p>
+    <button type="button" class="big" id="start">사진 찍기</button>
+  </div>
+  <div id="samples" aria-hidden="true"></div>
+</main>
+
+<div id="toast" role="alert"></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="filter.js"></script>
+<script src="frames.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
