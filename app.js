@@ -11,7 +11,7 @@
     church: "정동교회", dateMode: "auto", day: "", secs: 5, logo: "", cam: ""
   }, store.get("settings", {}));
   const RETURN = 60, MORE = 120; // 완성 화면에서 첫 화면으로 돌아가는 시간(초)
-  const VERSION = "v14";
+  const VERSION = "v17";
   // [고르는 값, 이름, 설명, 기본 필터, 기본 배경]
   const CUTS = [["strip", "4컷", "인생네컷", "soft", "red"], [2, "2컷", "폴라로이드", "milky", "red"], [4, "4컷", "폴라로이드", "milky", "red"]];
 
@@ -90,11 +90,18 @@
   const ready = CFG.supabaseUrl && CFG.supabaseKey;
   const db = ready ? supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: "booth.auth" } }) : null;
   const site = CFG.siteUrl ? CFG.siteUrl.replace(/\/?$/, "/") : /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/[^/]*$/, "") : "";
+  // 로그인이 풀렸는지 그때그때 다시 확인합니다. 인터넷이 느리면 마지막 상태를 씁니다
+  async function checkLogin() {
+    if (!db) return false;
+    const got = await Promise.race([db.auth.getSession().catch(() => null), wait(8000)]);
+    if (got?.data?.session) signedIn = true; else if (got && !got.error) signedIn = false;
+    return signedIn;
+  }
   async function qrState() {
     if (!db) say("qrMsg", "아직 연결하지 않았어요. config.js를 채우면 QR이 켜져요. 지금은 노트북에만 저장돼요.", false);
     else if (!site) say("qrMsg", "QR은 인터넷 주소로 열었을 때만 쓸 수 있어요.", false);
     else {
-      const { data } = await db.auth.getSession(); signedIn = !!data.session;
+      await checkLogin();
       say("qrMsg", signedIn ? `연결됐어요. 사진은 ${CFG.keepDays}일 동안 QR로 받을 수 있어요.` : "포토부스 계정으로 로그인하세요.", signedIn);
     }
     $("login").hidden = !db || !site || signedIn; $("wipe").hidden = !signedIn;
@@ -181,9 +188,14 @@
     } catch { toast("이 파일은 열 수 없어요. PNG나 JPG 로고를 골라 주세요."); }
   };
   $("logoDel").onclick = () => { set.logo = ""; logoImg = null; $("logoFile").value = ""; $("logoDel").hidden = true; };
+  let openT = 0;
   $("setupForm").onsubmit = async e => {
     e.preventDefault(); readSetup();
     if (!stream) { toast("카메라가 켜져야 부스를 열 수 있어요."); return testCam(); }
+    if (db && site && !(await checkLogin()) && Date.now() - openT > 15000) {
+      openT = Date.now(); qrState(); $("login").scrollIntoView({ block: "center" }); $("pw").focus();
+      return toast("아직 QR 로그인을 안 했어요. 비밀번호를 넣고 '로그인'을 눌러 주세요. QR 없이 쓰려면 '부스 열기'를 한 번 더 누르세요.");
+    }
     if (dir && !dirOk) { dirOk = await dir.requestPermission(OPT).catch(() => "") === "granted"; dirText(); }
     document.documentElement.requestFullscreen?.().catch(() => {});
     await Promise.race([fonts, wait(8000)]);
@@ -318,7 +330,7 @@
   function drawDeco() {
     const pal = Frames.colors(S.L);
     radios($("colors"), "color", Object.entries(pal).map(([k, p]) => [k, `<i class="sw" style="background:${p.sw}"></i><span>${p.name}</span>`]), S.color, v => { S.color = v; preview(); });
-    radios($("softs"), "soft", (S.L.kind === "clean" ? [["soft", "뽀용하게"], ["none", "필터 없이"]] : [["cream", "크림 필름"], ["milky", "밀키 필름"], ["clear", "맑은 필름"], ["none", "필터 없이"]]).map(([k, n]) => [k, `<span>${n}</span>`]), S.tone, v => { S.tone = v; preview(); });
+    radios($("softs"), "soft", (S.L.kind === "clean" ? [["soft", "뽀용하게"], ["fresh", "맑은 생기"], ["warm", "포근한 온기"], ["none", "필터 없이"]] : [["cream", "크림 필름"], ["milky", "밀키 필름"], ["clear", "맑은 필름"], ["fresh", "맑은 생기"], ["warm", "포근한 온기"], ["none", "필터 없이"]]).map(([k, n]) => [k, `<span>${n}</span>`]), S.tone, v => { S.tone = v; preview(); });
     radios($("mirrors"), "mirror", [[false, "<span>보통</span>"], [true, "<span>거울처럼 반전</span>"]], S.mirror, v => { S.mirror = v; preview(); });
     $("retakes").querySelectorAll("button").forEach(b => b.remove());
     S.shots.forEach((s, i) => { const b = document.createElement("button"); b.type = "button"; b.ariaLabel = `${i + 1}번째 사진 다시 찍기`; b.append(thumb(s, 120)); b.onclick = () => prepShoot(i); $("retakes").append(b); });
@@ -340,15 +352,19 @@
   }
   async function sendQr(me) {
     const blob = finalBlob; $("qr").replaceChildren(); $("retry").hidden = true; clearInterval(leftT); $("left").textContent = "";
-    if (!db || !site || !signedIn) { $("resTitle").textContent = "완성됐어요!"; $("resMsg").textContent = "사진은 노트북에 저장됐어요. 사진 번호를 기억해 두세요."; countdown(RETURN); return; }
+    const only = (msg, retry) => { $("resTitle").textContent = "사진은 노트북에 저장했어요"; $("resMsg").textContent = msg; $("retry").hidden = !retry; countdown(RETURN); };
+    if (!db || !site) return only("사진 번호를 기억해 두세요.");
     $("resTitle").textContent = "거의 다 됐어요"; $("resMsg").textContent = "QR 코드를 만드는 중이에요.";
+    if (!(await checkLogin())) { if (me === S.session) only("QR 로그인이 안 되어 있어요. 준비 화면에서 로그인하면 QR이 나와요. 사진 번호를 기억해 두세요.", true); return; }
+    if (me !== S.session) return;
     try {
       const url = await upload(blob); if (me !== S.session) return;
       $("qr").innerHTML = qrSvg(url); $("qr").dataset.url = url; $("resTitle").textContent = "휴대폰으로 받아 가세요";
       $("resMsg").textContent = `카메라로 QR을 비추세요. ${CFG.keepDays}일 동안 받을 수 있어요.`;
-    } catch {
+    } catch (e) {
       if (me !== S.session) return;
-      $("resTitle").textContent = "사진은 노트북에 저장했어요"; $("resMsg").textContent = "인터넷이 불안해서 QR을 만들지 못했어요. 다시 만들거나, 사진 번호를 기억해 두세요."; $("retry").hidden = false;
+      const code = e?.statusCode || e?.status || "", net = !code || e.message === "timeout";
+      return only(net ? "인터넷이 불안해서 QR을 만들지 못했어요. 다시 만들거나, 사진 번호를 기억해 두세요." : `QR 보관함에 올리지 못했어요 (오류 ${code}). 다시 만들거나, 사진 번호를 기억해 두세요.`, true);
     }
     countdown(RETURN);
   }
